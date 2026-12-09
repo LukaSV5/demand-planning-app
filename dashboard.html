@@ -505,6 +505,7 @@
   <!-- Chart.js for forecast visualisation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="js/fx.js"></script>
+  <script src="js/control-tower.js"></script>
   <link rel="stylesheet" href="css/site.css">
   <script src="js/site-nav.js" defer></script>
 </head>
@@ -529,7 +530,7 @@
       <div class="nav-links">
         <a class="nav-link" href="index.html">Home</a>
         <a class="nav-link active" href="dashboard.html">Demand Forecasting</a>
-        <a class="nav-link" href="warehouse.html">Warehouse Overview</a>
+        <a class="nav-link" href="warehouse.html">Supply Chain Control Tower</a>
         <a class="nav-link" href="about.html">About Me</a>
       </div>
       <a class="nav-cta" href="mailto:abazadzeluka@outlook.com">Contact Me</a>
@@ -2504,12 +2505,16 @@
     var _hydrating = false;   /* guard: don't re-persist while restoring */
 
     /* Persist the currently-loaded files (slim copy — drop File objects). */
+    function datasetSource() {
+      const sources = new Set(uploadedFiles.map(f => f.source || 'Saved dataset · source unrecorded'));
+      return sources.size === 1 ? [...sources][0] : 'Mixed dataset · inspect file sources';
+    }
     function persistDataset() {
       if (_hydrating || !uploadedFiles || !uploadedFiles.length) return;
       var slim = uploadedFiles.map(function (f) {
-        return { name: f.file ? f.file.name : (f.name || 'data.csv'), headers: f.headers, data: f.data };
+        return { source: f.source, name: f.file ? f.file.name : (f.name || 'data.csv'), headers: f.headers, data: f.data };
       });
-      IDB.put(DATASET_KEY, { files: slim, savedAt: Date.now() })
+      IDB.put(DATASET_KEY, { files: slim, source: datasetSource(), savedAt: Date.now() })
          .catch(function (e) { console.warn('[persist] dataset save failed:', e && e.message || e); });
     }
 
@@ -2521,11 +2526,11 @@
         _hydrating = true;
         uploadedFiles.length = 0;   /* mutate in place so the local alias stays valid */
         saved.files.forEach(function (f) {
-          uploadedFiles.push({ file: { name: f.name, size: 0 }, headers: f.headers, rows: (f.data || []).length, data: f.data });
+          uploadedFiles.push({ source: f.source || saved.source, file: { name: f.name, size: 0 }, headers: f.headers, rows: (f.data || []).length, data: f.data });
         });
         try { loadDataToViews(); } finally { _hydrating = false; }
         var lu = document.getElementById('last-updated');
-        if (lu) lu.textContent = 'restored your last dataset';
+        if (lu) lu.textContent = datasetSource() + ' · restored';
         return true;
       }).catch(function (e) { console.warn('[hydrate] restore failed:', e && e.message || e); return false; });
     }
@@ -2603,7 +2608,7 @@
     }
 
     /* Accept a FileList, optionally appending to existing set */
-    function processFileList(fileList, append) {
+    function processFileList(fileList, append, source) {
       if (!append) uploadedFiles = [];
       var files = Array.from(fileList);
       if (!files.length) return;
@@ -2621,7 +2626,7 @@
           if (headers.length) {  // guard against failed/empty parses
             /* Same file name dropped again (e.g. a corrected export) → replace it */
             uploadedFiles = uploadedFiles.filter(function(u) { return u.file.name !== file.name; });
-            uploadedFiles.push({ file: file, headers: headers, rows: rowCount, data: data });
+            uploadedFiles.push({ source: source || 'Uploaded data', file: file, headers: headers, rows: rowCount, data: data });
           }
           onOneDone();
         });
@@ -2653,20 +2658,20 @@
       if (btn) { btn.disabled = true; btn.innerHTML = 'Loading demo data…'; }
       function restore() { if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; } }
 
-      var names = ['sales_history.csv', 'stock_levels.csv', 'suppliers.csv', 'purchase_orders.csv'];
+      var names = ['sales_history.csv', 'stock_levels.csv', 'suppliers.csv', 'purchase_orders.csv', 'sales_sites.csv'];
       Promise.all(names.map(function(n) {
         return fetch(n).then(function(r) {
           if (!r.ok) throw new Error(n + ' (HTTP ' + r.status + ')');
           return r.text();
         }).then(function(t) { return new File([t], n, { type: 'text/csv' }); });
       })).then(function(files) {
-        processFileList(files, false);
+        processFileList(files, false, 'Synthetic demo');
         /* parsing is async — wait for all files to land, then route to views */
         var tries = 0;
         (function waitParsed() {
           if (uploadedFiles.length >= files.length) {
             loadDataToViews();
-            showToast('Demo data loaded — ' + uploadedFiles.reduce(function(s,f){ return s + f.rows; }, 0).toLocaleString() + ' rows across 4 files');
+            showToast('Demo data loaded — ' + uploadedFiles.reduce(function(s,f){ return s + f.rows; }, 0).toLocaleString() + ' rows across '+files.length+' files');
             if (typeof app !== 'undefined') app.showView('dashboard');
             restore();
           } else if (++tries < 150) {
@@ -2721,7 +2726,7 @@
           'border:1px solid rgba(255,255,255,0.06);border-radius:9px;padding:10px 14px;">' +
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' +
           '<span style="font-size:13px;font-weight:600;color:#e8eaf0;flex:1;">' + f.file.name + '</span>' +
-          '<span style="font-size:11px;color:#6b7280;">' + f.rows.toLocaleString() + ' rows · ' + f.headers.length + ' cols</span>' +
+          '<span style="font-size:11px;color:#6b7280;">' + escHtml(f.source || 'Source unrecorded') + ' · ' + f.rows.toLocaleString() + ' rows · ' + f.headers.length + ' cols</span>' +
           '<button onclick="removeFile(' + i + ')" title="Remove" style="background:none;border:none;color:#4b5563;cursor:pointer;font-size:13px;padding:0 4px;margin-left:6px;transition:color 0.15s;" onmouseover="this.style.color=\'#ef4444\'" onmouseout="this.style.color=\'#4b5563\'">✕</button>' +
           '</div>';
       }).join('');
@@ -3253,6 +3258,8 @@
 
     /* ── LOAD DATA TO VIEWS ── */
     function loadDataToViews() {
+      FX.selectSource(datasetSource());
+      document.getElementById('db-inv-value-sub').title = FX.note;
       var assignments = window._viewAssignments || {};
 
       /* Views with dedicated rich renderers — renderDynamicView must NOT touch these,
@@ -4671,7 +4678,7 @@
       if (!skus || !skus.length) return;
       var suppliers = window._suppliersBySKU   || {};
       var sales     = window._monthlySalesBySKU || {};
-      var today     = new Date();
+      var today = window._planningSnapshot;
 
       skus.forEach(function(d) {
         var key = (d.sku || '').toUpperCase();
@@ -4740,9 +4747,9 @@
                  : (d.safety_stock > 0 && avail <= d.safety_stock) ? 'atrisk'
                  : raw > 0 ? 'order'
                  : 'healthy';
-        d.replenish_date = d.to_order > 0
+        d.replenish_date = today && d.to_order > 0
           ? new Date(today.getTime() + (d.lead_time || 14) * 86400000)
-              .toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })
+              .toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric', timeZone:'UTC' })
           : '—';
       });
 
@@ -4827,26 +4834,20 @@
       /* Sales files are combined BEFORE aggregation — routing them one by one
          let each file overwrite the previous one's history. Exact duplicate
          rows across files (overlapping exports) are counted once. */
-      var salesFiles = [], salesRows = [], salesHeaders = [], seenRows = {}, dupRows = 0;
-      uploadedFiles.forEach(function(f) {
-        if (!f.data || !f.data.length) return;
-        var cat = detectCategory(f.headers);
-        if (cat && cat.id === 'sales') { salesFiles.push(f); return; }
-        routeData(f.headers, f.data);
-      });
-      salesFiles.forEach(function(f, fi) {
-        f.headers.forEach(function(h) { if (salesHeaders.indexOf(h) === -1) salesHeaders.push(h); });
-        var local = {};
-        f.data.forEach(function(r) {
-          var k = salesFiles.length > 1 ? JSON.stringify(r) : null;
-          if (k && seenRows[k] && !local[k]) { dupRows++; return; }   /* seen in an earlier file */
-          if (k) { local[k] = true; }
-          salesRows.push(r);
-        });
-        Object.keys(local).forEach(function(k) { seenRows[k] = true; });
-      });
-      if (salesRows.length) routeData(salesHeaders, salesRows);
-      if (dupRows && _dq && _dq.notes) _dq.notes.push(dupRows + ' duplicate sales rows appeared in more than one file and were counted once.');
+      const groups = new Map();
+      for (const file of uploadedFiles) {
+        if (file.headers.includes('FulfillmentWarehouse') && file.headers.includes('InvoiceNo') && !file.headers.includes('Quantity') && !file.headers.includes('InvoiceDate')) continue;
+        const type = detectCategory(file.headers);
+        if (!type || !file.data?.length) continue;
+        if (!groups.has(type.id)) groups.set(type.id, []);
+        groups.get(type.id).push(file);
+      }
+      window._suppliersBySKU = {};
+      window._monthlySalesBySKU = {};
+      window._loadedSKUs = [];
+      for (const files of groups.values()) {
+        routeData([...new Set(files.flatMap(f => f.headers))], ControlTower.mergeFiles(files));
+      }
 
       /* Join supplier terms + sales velocity onto the SKU table */
       enrichLoadedSKUs();
@@ -4935,9 +4936,7 @@
       (data || []).forEach(function(r) {
         var sku = String(col(r, ['SKU','StockCode','ItemCode','ProductCode']) || '').toUpperCase();
         if (!sku) return;
-        var status = String(col(r, ['Status','POStatus','State']) || '').toLowerCase();
-        if (/receiv|deliver|cancel|closed|complete|reject/.test(status)) return;
-        var qty = parseFloat(String(col(r, ['OrderedQty','OrderedQuantity','Quantity','Qty']) || '').replace(/,(?=\d{3}(?:\D|$))/g, '')) || 0;
+        var qty = ControlTower.outstanding(r);
         if (qty > 0) window._openPOBySKU[sku] = (window._openPOBySKU[sku] || 0) + qty;
       });
     }
@@ -5246,7 +5245,7 @@
       Store.set({ salesBySKU: result });
       /* update nav status indicator */
       var lu = document.getElementById('last-updated');
-      if (lu) { var now = new Date(); lu.textContent = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' — data loaded'; }
+      if (lu) { var now = new Date(); lu.textContent = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' · ' + datasetSource(); }
       return result;
     }
 
@@ -5421,7 +5420,8 @@
        STOCK LEVELS  →  view-replenishment (via renderReplenishmentTable)
     ══════════════════════════════════════════════ */
     function renderStock(data, assignedCols) {
-      var today = new Date();
+      const asOf = ControlTower.snapshot(data);
+      var today = window._planningSnapshot = asOf == null ? null : new Date(asOf * 86400000);
 
       var skuArray = data.map(function(r) {
         var sku      = col(r, ['SKU','StockCode','ItemCode','ProductCode','Code','ProductId','Item']);
@@ -5448,9 +5448,9 @@
                          : (safety > 0 && avail <= safety) ? 'atrisk'
                          : raw > 0 ? 'order'
                          : 'healthy';
-        var repDate      = toOrder > 0
+        var repDate      = today && toOrder > 0
           ? new Date(today.getTime() + lead * 86400000)
-              .toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })
+              .toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric', timeZone:'UTC' })
           : '—';
 
         return {
@@ -5470,6 +5470,17 @@
         };
       });
 
+      // Replenishment and model routing operate on one network row per SKU.
+      const network = new Map();
+      for (const row of skuArray) {
+        const key = row.sku.trim().toUpperCase();
+        if (!network.has(key)) network.set(key,row);
+        else {
+          const total = network.get(key);
+          for (const field of ['stock','available','safety_stock','monthly_sales']) total[field] += row[field];
+        }
+      }
+      skuArray = [...network.values()];
       window._loadedSKUs    = skuArray;
       window._rawDataBySKU  = {};
       data.forEach(function(r) {
