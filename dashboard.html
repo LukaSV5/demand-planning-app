@@ -504,7 +504,7 @@
   </style>
   <!-- Chart.js for forecast visualisation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <script src="js/fx.js"></script>
+  <script src="js/fx.js?v=control-tower-1"></script>
   <script src="js/control-tower.js"></script>
   <link rel="stylesheet" href="css/site.css">
   <script src="js/site-nav.js" defer></script>
@@ -2660,7 +2660,8 @@
 
       var names = ['sales_history.csv', 'stock_levels.csv', 'suppliers.csv', 'purchase_orders.csv', 'sales_sites.csv'];
       Promise.all(names.map(function(n) {
-        return fetch(n).then(function(r) {
+        const url = ['stock_levels.csv', 'purchase_orders.csv'].includes(n) ? n + '?v=control-tower-1' : n;
+        return fetch(url).then(function(r) {
           if (!r.ok) throw new Error(n + ' (HTTP ' + r.status + ')');
           return r.text();
         }).then(function(t) { return new File([t], n, { type: 'text/csv' }); });
