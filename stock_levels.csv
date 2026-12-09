@@ -4,7 +4,7 @@ SKU-1001,Smart Speaker,Electronics,554,554,496,58,155,241,Warehouse B,D22-2,2024
 SKU-1002,USB-C Hub,Electronics,136,136,119,17,77,134,Warehouse C,C8-5,2024-12-31
 SKU-1003,Portable Charger,Electronics,998,998,958,40,192,348,Warehouse C,C17-4,2024-12-31
 SKU-1004,LED Desk Lamp,Electronics,1018,1018,938,80,197,342,Warehouse C,E11-6,2024-12-31
-SKU-1005,Mechanical Keyboard,Electronics,888,888,756,132,203,393,Warehouse A,A18-2,2024-12-31
+SKU-1005,Mechanical Keyboard,Electronics,40,40,35,5,101,196,Warehouse A,A18-2,2024-12-31
 SKU-1006,Gaming Mouse,Electronics,145,145,134,11,123,193,Warehouse B,D4-2,2024-12-31
 SKU-1007,Webcam HD,Electronics,580,580,545,35,79,198,Warehouse C,A13-6,2024-12-31
 SKU-1008,HDMI Cable 2m,Electronics,208,208,191,17,148,264,Warehouse A,D17-1,2024-12-31
@@ -139,3 +139,4 @@ SKU-1136,Raised Bed Kit,Garden,49,49,46,3,55,93,Warehouse A,D23-5,2024-12-31
 SKU-1137,Solar Garden Lights 4pk,Garden,610,610,582,28,129,267,Warehouse C,A3-1,2024-12-31
 SKU-1138,Leaf Blower Cordless,Garden,292,292,247,45,98,202,Warehouse A,A13-5,2024-12-31
 SKU-1139,Weed Killer 1L,Garden,56,56,49,7,96,182,Warehouse A,D1-1,2024-12-31
+SKU-1005,Mechanical Keyboard,Electronics,848,848,721,127,102,197,Warehouse B,D12-1,2024-12-31

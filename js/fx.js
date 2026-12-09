@@ -7,8 +7,16 @@ window.FX = (function () {
   var unknown = {};
   function toUSD(v, cur) {
     cur = String(cur || 'USD').trim().toUpperCase();
-    if (TO_USD[cur] == null) { unknown[cur] = 1; return v; }   /* unknown: left unconverted, flagged */
-    return v * TO_USD[cur];
+    if (!Object.hasOwn(active.TO_USD,cur)) { unknown[cur] = 1; return null; }
+    return v * active.TO_USD[cur];
   }
-  return { TO_USD: TO_USD, toUSD: toUSD, unknown: unknown, asOf: '2 Oct 2026', note: 'EUR/GBP converted at ECB rates of 2 Oct 2026' };
+  var active = { TO_USD, toUSD, unknown, selectSource };
+  function selectSource(source) {
+    const demo = source === 'Synthetic demo';
+    active.TO_USD = demo ? { USD: 1, EUR: 1.04, GBP: 1.25 } : TO_USD;
+    active.asOf = demo ? '31 Dec 2024' : '2 Oct 2026';
+    active.note = demo ? 'Illustrative demo FX · EUR 1.04, GBP 1.25 USD' : 'Reference FX · ECB rates of 2 Oct 2026';
+  }
+  selectSource('');
+  return active;
 })();

@@ -1,7 +1,7 @@
 """
 Demand Planning — Synthetic Data Generator
 Run this in Jupyter or as a plain Python script.
-Outputs 4 CSV files into the same folder as this script.
+Outputs 5 CSV files into the same folder as this script.
 """
 
 import pandas as pd
@@ -301,10 +301,12 @@ print("=" * 55)
 print("  ALL FILES SAVED TO:", OUT_DIR)
 print("=" * 55)
 print(f"  sales_history.csv     {len(sales_df):>8,} rows")
-print(f"  stock_levels.csv      {len(stock_df):>8,} rows")
+from demo_logistics import extend_demo
+extend_demo(OUT_DIR)
+print(f"  stock_levels.csv      {len(stock_df)+1:>8,} rows")
 print(f"  suppliers.csv         {len(sup_df):>8,} rows")
-print(f"  purchase_orders.csv   {len(po_df):>8,} rows")
+print(f"  purchase_orders.csv   {len(po_df)+2:>8,} rows")
 print("=" * 55)
 print()
-print("Upload all 4 files together in the dashboard Upload Data page.")
+print("Upload all 5 files together in the dashboard Upload Data page.")
 print("The system will detect all 4 categories automatically.")
