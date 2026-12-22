@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supply Chain Control Tower | Abazadze Forecasting Lab</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0c0c0e;
+      --surface:   #13161e;
+      --surface-2: #1a1d27;
+      --border:    rgba(255,255,255,0.06);
+      --border-2:  rgba(255,255,255,0.1);
+      --purple:    #2dd4bf;
+      --purple-lt: #5eead4;
+      --purple-dim:rgba(45,212,191,0.15);
+      --text-1:    #e8eaf0;
+      --text-2:    #71717a;
+      --text-3:    #4b5563;
+      --verify:    #22c55e;
+      --caution:   #f59e0b;
+      --red:       #ef4444;
+      --green:     #22c55e;
+      --amber:     #f59e0b;
+      --wh-a:      #5eead4;
+      --wh-b:      #60a5fa;
+      --wh-c:      #34d399;
+      --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace;
+    }
+
+    html, body { background: var(--bg); color: var(--text-1); font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; min-height: 100%; }
+    body { padding-bottom: 80px; }
+    .num-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* ── NAV (shared with dashboard.html) ── */
+    .nav-wrapper { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 14px 32px; pointer-events: none; }
+    .nav-logo-outer { pointer-events: all; position: absolute; left: 32px; display: flex; align-items: center; }
+    nav { pointer-events: all; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding: 0 10px; background: rgba(18,18,22,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.09); border-radius: 16px; box-shadow: 0 4px 32px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.03) inset; }
+    .nav-logo { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-1); text-decoration: none; flex-shrink: 0; }
+    .nav-logo-mark { width: 28px; height: 28px; background: var(--purple); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .nav-links { display: flex; align-items: center; gap: 2px; }
+    .nav-link { padding: 7px 16px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #9ca3af; text-decoration: none; border: 1px solid transparent; transition: color 0.15s, background 0.15s, border-color 0.15s; white-space: nowrap; cursor: pointer; }
+    .nav-link:hover { color: var(--text-1); background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.07); }
+    .nav-link.active { color: var(--text-1); background: rgba(45,212,191,0.15); border-color: rgba(45,212,191,0.3); }
+    .nav-cta { display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; margin-left: 8px; border-radius: 10px; background: linear-gradient(100deg, #2dd4bf, #38bdf8); color: #042b25; font-size: 13px; font-weight: 700; text-decoration: none; border: none; cursor: pointer; flex-shrink: 0; transition: filter 0.15s, transform 0.1s, box-shadow 0.2s; }
+    .nav-cta:hover { filter: brightness(1.08); box-shadow: 0 0 22px rgba(45,212,191,0.45); transform: translateY(-1px); }
+
+    /* ── PAGE LAYOUT ── */
+    .page { max-width: 1280px; margin: 0 auto; padding: 104px 32px 0; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
+    .page-title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-sub { font-size: 13px; color: var(--text-2); margin-top: 5px; max-width: 640px; line-height: 1.5; }
+
+    .wh-filter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .wh-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border-2); color: var(--text-2); cursor: pointer; transition: color 0.15s, background 0.15s, border-color 0.15s; }
+    .wh-pill:hover { color: var(--text-1); border-color: rgba(255,255,255,0.18); }
+    .wh-pill.active { background: var(--purple-dim); color: var(--purple-lt); border-color: rgba(45,212,191,0.35); }
+    .wh-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Network summary strip */
+    .netbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    .netcard { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+    .netcard .lbl { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+    .netcard .val { font-family: var(--mono); font-size: 24px; font-weight: 800; margin-top: 6px; letter-spacing: -0.01em; }
+    .netcard .sub { font-size: 11px; color: var(--text-2); margin-top: 3px; }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; margin-bottom: 20px; }
+    .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .panel-title { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); }
+    .panel-note { font-size: 11px; color: var(--text-3); }
+
+    /* ── Working capital cards ── */
+    .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .score-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 18px; cursor: pointer; transition: border-color 0.15s, transform 0.1s, box-shadow 0.15s; position: relative; overflow: hidden; }
+    .score-card:hover { transform: translateY(-2px); border-color: var(--border-2); }
+    .score-card.active { border-color: rgba(45,212,191,0.5); box-shadow: 0 0 0 1px rgba(45,212,191,0.3), 0 8px 28px rgba(45,212,191,0.12); }
+    .score-card-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+    .score-card-name { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .score-value { font-family: var(--mono); font-size: 26px; font-weight: 800; margin: 10px 0 2px; letter-spacing: -0.01em; }
+    .score-value-sub { font-size: 11px; color: var(--text-3); }
+    .cap-split { margin: 16px 0 6px; }
+    .cap-bar { display: flex; height: 9px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.04); }
+    .cap-bar span { height: 100%; }
+    .cap-legend { display: flex; justify-content: space-between; font-size: 10.5px; margin-top: 7px; }
+    .score-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 14px 0 12px; }
+    .score-stat-label { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
+    .score-stat-val { font-family: var(--mono); font-size: 15px; font-weight: 700; margin-top: 1px; }
+    .mix-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.04); }
+    .mix-bar span { height: 100%; }
+    .mix-legend { font-size: 10.5px; color: var(--text-2); margin-top: 8px; }
+
+    /* ── Health & cover ── */
+    .hc-row { display: grid; grid-template-columns: 150px auto 1fr; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .hc-row:last-child { border-bottom: none; }
+    .hc-name { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .hc-health { display: flex; gap: 6px; }
+    .hc-chip { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; font-family: var(--mono); }
+    .cover-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,0.04); }
+    .cover-bar span { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; color: rgba(0,0,0,0.55); }
+
+    /* ── Tables (excess / inbound / atp) ── */
+    .tbl { width: 100%; border-collapse: collapse; }
+    .tbl th { text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-3); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .tbl th.r, .tbl td.r { text-align: right; }
+    .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .tbl tr:last-child td { border-bottom: none; }
+    .tbl tr:hover td { background: rgba(255,255,255,0.015); }
+    .t-sku { font-family: var(--mono); font-size: 11px; color: var(--purple-lt); font-weight: 600; }
+    .t-name { color: var(--text-2); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t-mono { font-family: var(--mono); }
+    .badge-sm { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+
+    /* ATP bars */
+    .atp-bar { height: 16px; border-radius: 5px; background: rgba(255,255,255,0.04); overflow: hidden; display: flex; min-width: 90px; }
+    .atp-bar-res { height: 100%; background: var(--amber); }
+    .atp-bar-avail { height: 100%; background: rgba(34,197,94,0.35); }
+
+    /* Sharp hover tooltip — shows the math behind a flagged SKU */
+    .tip-row { cursor: help; }
+    .tip-row:hover td { background: rgba(45,212,191,0.06) !important; }
+    #wh-tip { position: fixed; z-index: 200; pointer-events: none; background: #0d0f14; border: 1px solid var(--border-2); border-radius: 10px; padding: 11px 13px; font-size: 11.5px; line-height: 1.5; color: var(--text-1); box-shadow: 0 10px 34px rgba(0,0,0,0.6); max-width: 290px; opacity: 0; transition: opacity 0.12s; }
+    #wh-tip.show { opacity: 1; }
+    #wh-tip .tt-h { font-weight: 700; font-size: 12px; margin-bottom: 7px; }
+    #wh-tip .tt-row { display: flex; justify-content: space-between; gap: 18px; }
+    #wh-tip .tt-row span:first-child { color: var(--text-2); }
+    #wh-tip .tt-row span:last-child { font-family: var(--mono); }
+    #wh-tip .tt-calc { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 11px; color: var(--purple-lt); }
+
+    .legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 11px; color: var(--text-2); }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-sw { width: 11px; height: 11px; border-radius: 3px; }
+
+    .state { text-align: center; padding: 80px 20px; color: var(--text-2); }
+    .state button { margin-top: 16px; background: var(--purple); color: #042b25; font-size: 13px; font-weight: 600; padding: 10px 22px; border-radius: 10px; border: none; cursor: pointer; }
+    .empty { font-size: 12px; color: var(--text-3); padding: 18px; text-align: center; }
+
+    @media (max-width: 920px) {
+      .score-grid { grid-template-columns: 1fr; }
+      .netbar { grid-template-columns: 1fr 1fr; }
+      .hc-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+  </style>
+  <script src="../js/fx.js?v=control-tower-1"></script>
+  <script src="../js/control-tower.js"></script>
+  <link rel="stylesheet" href="../css/site.css">
+  <script src="../js/site-nav.js" defer></script>
+<script src="../js/tower-panels.js"></script>
+  <style>.panel{min-width:0;overflow-x:auto}.tower-scroll{overflow:auto;max-height:30rem}.tower-scroll th{position:sticky;top:0;background:var(--surface);z-index:1}.tower-scroll td{min-width:6em}.tower-scroll td:last-child{min-width:10em}.panel summary{cursor:pointer}.panel ul{padding:10px 20px;font-size:13px}.source-note{color:var(--purple-lt);font-size:12px;margin-top:8px}.panel-title{margin:0}</style>
+</head>
+<body>
+
+  <!-- ── TOP NAV (shared) ── -->
+  <div class="nav-wrapper">
+    <a class="nav-logo nav-logo-outer" href="index.html">
+      <div class="nav-logo-mark">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      </div>
+      <span style="font-weight:800;color:#f4f4f5;">LA</span><span style="font-weight:500;color:#6b7280;">&nbsp;Forecasting Lab</span>
+    </a>
+    <nav>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">Home</a>
+        <a class="nav-link" href="dashboard.html">Demand Forecasting</a>
+        <a class="nav-link active" href="warehouse.html">Supply Chain Control Tower</a>
+
+      </div>
+      
+    </nav>
+  </div>
+
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <div class="page-title">Supply Chain Control Tower</div>
+        <div class="page-sub">Monitor shipment risk, inventory pressure and landed cost by warehouse.</div><div class="source-note" id="tower-source"></div>
+      </div>
+      <div class="wh-filter" id="wh-filter"></div>
+    </div>
+
+    <div id="content">
+      <div class="state" id="loading">Loading inventory, sales velocity &amp; open POs…</div>
+    </div>
+    <details class="panel">
+      <summary>Upload fields and calculation assumptions</summary>
+      <ul>
+        <li>Use Upload Data in the <a href="dashboard.html">forecasting dashboard</a>, then load the files into the views. Supply the inventory snapshot in LastUpdated and the fulfillment Warehouse on each sales line for multi-site SKUs.</li>
+        <li>Supply PONumber, LineID, ShipmentID, SKU, DestinationWarehouse, OrderedQty, ReceivedQty, OriginalETA and RevisedETA. Use YYYY-MM-DD dates. A legacy ExpectedDelivery is the original ETA when OriginalETA is absent.</li>
+        <li>Planning starts the day after the inventory snapshot. The daily rate uses positive sales over up to 365 calendar days, including days with no sales. A dated sales extract must reach the snapshot. Projections use available inventory and outstanding assigned receipts.</li>
+        <li>Supply ExpectedProductCost and ActualProductCost as line totals. For each phase add Freight, Duty, Insurance and Handling, for example ExpectedFreight. Shipment totals can appear once, repeat identically, or come from a separate file keyed by ShipmentID. Use one currency per shipment.</li>
+        <li>For direct line charges use fields such as ActualLineDuty. For shared charges use fields such as FreightBasis with VALUE, UNITS or WEIGHT. Weight allocation requires LineWeight for every line. Enter zero for a confirmed zero charge. Leave an unknown actual blank until invoiced.</li>
+      </ul>
+    </details>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    function parseLine(line, delim) {
+      var out = [], cur = '', inQ = false;
+      for (var i = 0; i < line.length; i++) {
+        var c = line[i];
+        if (c === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+        else if (c === delim && !inQ) { out.push(cur.trim()); cur = ''; }
+        else cur += c;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+    function parseCSV(text) {
+      var lines = text.split('\n').filter(function (l) { return l.trim(); });
+      if (!lines.length) return { headers: [], rows: [] };
+      var delim = lines[0].includes('\t') ? '\t' : ',';
+      var headers = parseLine(lines[0], delim);
+      var rows = [];
+      for (var i = 1; i < lines.length; i++) {
+        var cells = parseLine(lines[i], delim);
+        var row = {};
+        headers.forEach(function (h, j) { row[h] = cells[j] != null ? cells[j] : ''; });
+        rows.push(row);
+      }
+      return { headers: headers, rows: rows };
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function fmtMoney(v) { if (v >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M'; if (v >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'k'; return '$' + Math.round(v); }
+    /* Strict threshold palette: good (green) → caution (amber) → trouble (red). Spot trouble without reading numbers. */
+    function thr(v, warnAt, badAt) { return v >= badAt ? '#ef4444' : v >= warnAt ? '#f59e0b' : '#22c55e'; }
+
+    /* Dynamic colour scales — assigned from the data's actual sites/categories,
+       so any dataset (different site names, different categories) is coloured
+       distinctly. Curated on-theme palette first, hash-to-hue for any overflow. */
+    var PALETTE = ['#2dd4bf','#38bdf8','#34d399','#a3e635','#fbbf24','#fb923c','#f472b6','#c084fc','#60a5fa','#5eead4','#facc15','#4ade80','#22d3ee','#e879f9'];
+    function hashHue(s) { var h = 0; s = String(s); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; }
+    function buildPalette(keys) {
+      var map = {}, sorted = keys.slice().sort();
+      sorted.forEach(function (k, i) { map[k] = i < PALETTE.length ? PALETTE[i] : 'hsl(' + hashHue(k) + ' 70% 62%)'; });
+      return map;
+    }
+    var WH_HEX = {};      /* warehouse → colour, built per-dataset in build() */
+    var CAT_COLORS = {};  /* category  → colour, built per-dataset in build() */
+    function catColor(c) { return CAT_COLORS[c] || ('hsl(' + hashHue(c) + ' 70% 62%)'); }
+
+    /* Cover buckets (days of supply at recent velocity) */
+    var COVER_BUCKETS = [
+      { key: 'critical', label: '<14d',    max: 14,       hex: '#ef4444' },
+      { key: 'low',      label: '14–30d',  max: 30,       hex: '#f59e0b' },
+      { key: 'healthy',  label: '30–60d',  max: 60,       hex: '#22c55e' },
+      { key: 'excess',   label: '60d+',    max: Infinity, hex: '#5eead4' }
+    ];
+    var EXCESS_COVER_DAYS = 60; /* stock covering more than this many days = excess capital (matches the 60d+ cover bucket) */
+
+    var DATA = [], POS = [], selected = 'all';
+
+    /* ── Data source: prefer a dataset the dashboard persisted to IndexedDB,
+       fall back to the bundled demo CSVs. This is what makes the warehouse
+       reflect whatever was last uploaded — it reads the same `dataset:v1`
+       key the dashboard writes. ─────────────────────────────────────────── */
+    var DATASET_KEY = 'dataset:v1';
+    function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+    var IDB = (function () {
+      function open() {
+        return new Promise(function (res, rej) {
+          if (!('indexedDB' in window)) return rej(new Error('no indexeddb'));
+          var rq = indexedDB.open('la-forecasting', 1);
+          rq.onupgradeneeded = function () { try { rq.result.createObjectStore('kv'); } catch (e) {} };
+          rq.onsuccess = function () { res(rq.result); };
+          rq.onerror = function () { rej(rq.error); };
+        });
+      }
+      return { get: function (k) { return open().then(function (db) { return new Promise(function (res, rej) {
+        try { var tx = db.transaction('kv', 'readonly'); var r = tx.objectStore('kv').get(k);
+          r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }
+        catch (e) { rej(e); }
+      }); }); } };
+    })();
+
+    /* Identify each persisted file by its COLUMNS (not filename) so custom
+       uploads with different names still route correctly. */
+    function classify(file) {
+      var hs = (file.headers || []).map(norm);
+      function has() { for (var i = 0; i < arguments.length; i++) if (hs.indexOf(norm(arguments[i])) >= 0) return true; return false; }
+      if (has('PONumber', 'PurchaseOrder')) return 'po';
+      if (has('InvoiceNo') && has('FulfillmentWarehouse') && !has('Quantity','Qty','UnitsSold')) return 'assignments';
+      if (has('ShipmentID')) return 'shipments';
+      if (has('Quantity', 'Qty', 'UnitsSold') && has('InvoiceDate', 'OrderDate', 'SaleDate', 'Date')) return 'sales';
+      if (has('LeadTime', 'PurchasePrice', 'MOQ', 'MinimumOrder')) return 'suppliers';
+      if (has('Warehouse') || has('Stock', 'OnHand', 'ReorderPoint', 'SafetyStock')) return 'stock';
+      return null;
+    }
+
+    function load() {
+      IDB.get(DATASET_KEY).then(function (saved) {
+        if (saved && saved.files && saved.files.length) {
+          var by = { stock: [], suppliers: [], sales: [], po: [], shipments: [], assignments: [] };
+          saved.files.forEach(function (f) { var t = classify(f); if (t) by[t].push(f); });
+          if (by.stock.length || by.po.length) {
+            build(...['stock','suppliers','sales','po'].map(t => ControlTower.mergeFiles(by[t])), saved.source || 'Saved dataset · source unrecorded', ControlTower.mergeFiles(by.shipments), ControlTower.mergeFiles(by.assignments));
+            return;
+          }
+          /* Uploaded data exists but has no stock file — show demo with a notice
+             so the user knows their real data wasn't used on this page. */
+          var hasUpload = saved.files && saved.files.length > 0;
+          if (hasUpload) {
+            loadDemo(true);
+            return;
+          }
+        }
+        loadDemo(false);   /* nothing stored → bundled demo, no notice */
+      }).catch(function () { loadDemo(); });
+    }
+
+    function loadDemo(showUploadNotice) {
+      Promise.all([
+        fetch('../stock_levels.csv?v=control-tower-1').then(function (r) { if (!r.ok) throw new Error('stock_levels.csv'); return r.text(); }),
+        fetch('../suppliers.csv').then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }),
+        fetch('../sales_history.csv').then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }),
+        fetch('../purchase_orders.csv?v=control-tower-1').then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }),
+        fetch('../sales_sites.csv').then(r => { if (!r.ok) throw new Error('sales_sites.csv'); return r.text(); })
+      ]).then(function (res) {
+        build(parseCSV(res[0]).rows, res[1] ? parseCSV(res[1]).rows : [], res[2] ? parseCSV(res[2]).rows : [], res[3] ? parseCSV(res[3]).rows : [], 'Synthetic demo', [], parseCSV(res[4]).rows);
+        if (showUploadNotice) {
+          var banner = document.createElement('div');
+          banner.style.cssText = 'margin:12px 24px 0;padding:12px 18px;border-radius:10px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);font-size:13px;color:#fbbf24;display:flex;align-items:center;gap:10px;';
+          banner.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+            + '<span>Your uploaded dataset doesn\'t include a stock / inventory file — showing <strong>demo data</strong>. Upload a file with stock-level columns (StockCode, OnHand, ReorderPoint…) to see your own inventory.</span>';
+          var content = document.getElementById('content');
+          if (content) content.parentNode.insertBefore(banner, content);
+        }
+      }).catch(function (err) {
+        document.getElementById('content').innerHTML =
+          '<div class="state">Could not initialize the Control Tower (' + esc(err.message || String(err)) + ').<br>' +
+          '<button onclick="location.reload()">Retry</button></div>';
+      });
+    }
+
+    var tower;
+    function build(stock, suppliers, sales, orders, source, shipments, assignments) {
+      FX.selectSource(source);
+      tower = ControlTower.build(stock,suppliers,sales,orders,window.FX.TO_USD,shipments,assignments);
+      DATA = tower.positions.filter(d => !d.invalid);
+      DATA.forEach(d => { d.bucket = d.cover == null ? 'unknown' : coverBucket(d.cover); });
+      POS = tower.lines.filter(l => l.open !== 0 && !l.invalid);
+      WH_HEX = buildPalette(warehouses());
+      CAT_COLORS = buildPalette([...new Set(DATA.map(d => d.category))]);
+      document.getElementById('tower-source').textContent = source+' · Inventory snapshot '+ControlTower.iso(tower.asOf);
+      renderFilter(); render();
+    }
+
+    function coverBucket(cover) {
+      for (var i = 0; i < COVER_BUCKETS.length; i++) if (cover <= COVER_BUCKETS[i].max) return COVER_BUCKETS[i].key;
+      return 'excess';
+    }
+    function warehouses() { return [...new Set([...DATA,...tower.lines].map(d => d.warehouse))].sort(); }
+    function rows() { return selected === 'all' ? DATA : DATA.filter(function (d) { return d.warehouse === selected; }); }
+    function posRows() { return selected === 'all' ? POS : POS.filter(function (p) { return p.warehouse === selected; }); }
+
+    function renderFilter() {
+      var el = document.getElementById('wh-filter');
+      var pills = ['<button class="wh-pill ' + (selected === 'all' ? 'active' : '') + '" onclick="WH.select(\'all\')">All warehouses</button>'];
+      warehouses().forEach(function (w) {
+        pills.push('<button class="wh-pill ' + (selected === w ? 'active' : '') + '" data-wh="' + esc(w) + '" onclick="WH.select(this.dataset.wh)">' +
+          '<span class="wh-dot" style="background:' + (WH_HEX[w] || '#6b7280') + '"></span>' + esc(w) + '</button>');
+      });
+      el.innerHTML = pills.join('');
+    }
+
+    function render() {
+      var c = document.getElementById('content');
+      if (!tower.positions.length && !tower.lines.length) { c.innerHTML = '<div class="state">No stock rows found.</div>'; return; }
+      c.innerHTML = netbar() + towerPanels(tower, selected) + capitalCards() + healthCover() + excessPanel() + atpPanel();
+    }
+
+    /* ── Network summary strip (respects filter) ── */
+    function netbar() {
+      var ds = rows();
+      var totalVal = ds.reduce(function (s, d) { return s + d.value; }, 0);
+      var excessVal = ds.reduce(function (s, d) { return s + d.excessVal; }, 0);
+      var atrisk = ds.filter(function (d) { return d.belowReorder; }).length;
+      var openPOval = posRows().reduce(function (s, p) { return s + p.value; }, 0);
+      var scope = selected === 'all' ? 'network' : selected;
+      var excessPct = totalVal > 0 ? excessVal / totalVal * 100 : 0;
+      var belowPct = ds.length ? atrisk / ds.length * 100 : 0;
+      return '<div class="netbar">' +
+        card('Working capital', (ds.some(d=>d.value!=null)?fmtMoney(totalVal):'—'), new Set(ds.map(d => d.sku)).size + ' SKUs · ' + esc(scope)) +
+        card('Trapped in excess', (ds.some(d=>d.excessVal!=null)?fmtMoney(excessVal):'—'), Math.round(excessPct) + '% of capital', thr(excessPct, 5, 15)) +
+        card('Below reorder point', atrisk + '', 'free stock ≤ the stock file\'s reorder point', thr(belowPct, 10, 25)) +
+        card('Inbound on order', (posRows().some(l=>l.value!=null)||!posRows().length?fmtMoney(openPOval):'—'), posRows().length + ' open lines · priced amounts') +
+      '</div>';
+      function card(lbl, val, sub, color) {
+        return '<div class="netcard"><div class="lbl">' + lbl + '</div><div class="val"' + (color ? ' style="color:' + color + '"' : '') + '>' + val + '</div><div class="sub">' + sub + '</div></div>';
+      }
+    }
+
+    /* ── PANEL 1 — Working capital by site ── */
+    function capitalCards() {
+      var cards = warehouses().filter(w => DATA.some(d => d.warehouse === w)).map(function (w) {
+        var ds = DATA.filter(function (d) { return d.warehouse === w; });
+        var units = ds.reduce(function (s, d) { return s + d.stock; }, 0);
+        var value = ds.reduce(function (s, d) { return s + d.value; }, 0);
+        var excessVal = ds.reduce(function (s, d) { return s + d.excessVal; }, 0);
+        var healthyVal = ds.reduce((s,d) => s + (d.excessVal == null ? 0 : d.value-d.excessVal), 0);
+        var below = ds.filter(function (d) { return d.belowReorder; }).length;
+        var ePct = value > 0 ? (excessVal / value * 100) : 0;
+
+        var byCat = {}; ds.forEach(function (d) { byCat[d.category] = (byCat[d.category] || 0) + d.value; });
+        var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
+        var mix = cats.map(function (cat) { return '<span style="width:' + (value ? byCat[cat] / value * 100 : 0).toFixed(1) + '%;background:' + catColor(cat) + '" title="' + esc(cat) + ': ' + fmtMoney(byCat[cat]) + '"></span>'; }).join('');
+        var hex = WH_HEX[w] || '#6b7280';
+
+        return '<div class="score-card ' + (selected === w ? 'active' : '') + '" data-wh="' + esc(w) + '" onclick="WH.select(this.dataset.wh)">' +
+          '<div class="score-card-accent" style="background:' + hex + '"></div>' +
+          '<div class="score-card-name"><span class="wh-dot" style="background:' + hex + '"></span>' + esc(w) + '</div>' +
+          '<div class="score-value">' + (ds.some(d=>d.value!=null)?fmtMoney(value):'—') + '</div>' +
+          '<div class="score-value-sub">working capital · ' + ds.length + ' SKUs · ' + units.toLocaleString() + ' units</div>' +
+          '<div class="cap-split"><div class="cap-bar">' +
+            '<span style="width:' + (value ? healthyVal/value*100 : 0).toFixed(1) + '%;background:#22c55e"></span>' +
+            '<span style="width:' + ePct.toFixed(1) + '%;background:#f59e0b"></span>' +
+          '</div><div class="cap-legend"><span style="color:#22c55e">' + fmtMoney(healthyVal) + ' assessed productive</span><span style="color:#f59e0b">' + fmtMoney(excessVal) + ' excess</span></div></div>' +
+          '<div class="score-stats">' +
+            '<div><div class="score-stat-label">Below reorder</div><div class="score-stat-val" style="color:' + thr(ds.length ? below / ds.length * 100 : 0, 10, 25) + '">' + below + '</div></div>' +
+            '<div><div class="score-stat-label">Excess share</div><div class="score-stat-val" style="color:' + thr(ePct, 5, 15) + '">' + ePct.toFixed(0) + '%</div></div>' +
+          '</div>' +
+          '<div class="mix-bar">' + mix + '</div>' +
+          '<div class="mix-legend">' + cats.length + ' categories by value · click to focus this site</div>' +
+        '</div>';
+      }).join('');
+
+      return '<div class="panel"><div class="panel-head"><div class="panel-title">Working capital by site</div>' +
+        '<div class="panel-note">Priced positions only · stock × purchase price in USD · ' + esc(FX.note) + ' · productive vs excess (stock beyond ' + EXCESS_COVER_DAYS + ' days of cover)</div></div>' +
+        '<div class="score-grid">' + cards + '</div></div>';
+    }
+
+    /* ── PANEL 2 — Stock health & days-of-cover ── */
+    function healthCover() {
+      var whs = selected === 'all' ? warehouses() : [selected];
+      var rowsHtml = whs.map(function (w) {
+        var ds = DATA.filter(function (d) { return d.warehouse === w; });
+        var hb = { healthy: 0, atrisk: 0, stockout: 0 };
+        var cb = { critical: 0, low: 0, healthy: 0, excess: 0 };
+        ds.forEach(function (d) { hb[d.health]++; if (d.cover != null) cb[d.bucket]++; });
+        var total = ds.length || 1;
+        var seg = COVER_BUCKETS.map(function (b) {
+          var n = cb[b.key]; if (!n) return '';
+          var pct = n / total * 100;
+          return '<span style="width:' + pct + '%;background:' + b.hex + '" title="' + b.label + ': ' + n + ' SKUs">' + (pct > 7 ? n : '') + '</span>';
+        }).join('');
+        var hex = WH_HEX[w] || '#6b7280';
+        return '<div class="hc-row">' +
+          '<div class="hc-name"><span class="wh-dot" style="background:' + hex + '"></span>' + esc(w) + '</div>' +
+          '<div class="hc-health">' +
+            chip(hb.healthy, '#22c55e') + chip(hb.atrisk, '#f59e0b') + chip(hb.stockout, '#ef4444') +
+          '</div>' +
+          '<div class="cover-bar">' + seg + '</div>' +
+        '</div>';
+      }).join('');
+      function chip(n, hex) { return '<span class="hc-chip" style="background:' + hex + '22;color:' + hex + '">' + n + '</span>'; }
+
+      return '<div class="panel"><div class="panel-head"><div class="panel-title">Stock health &amp; days of cover</div>' +
+        '<div class="panel-note">health chips: healthy / at-risk / stockout · cover uses available units and observed trailing demand; blank segments indicate unknown cover</div></div>' +
+        rowsHtml +
+        '<div class="legend" style="margin-top:14px">' +
+          COVER_BUCKETS.map(function (b) { return '<div class="legend-item"><span class="legend-sw" style="background:' + b.hex + '"></span>' + b.label + (b.key === 'excess' ? ' (overstock)' : '') + '</div>'; }).join('') +
+        '</div></div>';
+    }
+
+    /* Tooltip math: shows WHY a SKU is flagged excess/dead (velocity → target → trapped capital).
+       The physical-footprint analog ([cube]×[qty]) isn't computable — the CSVs carry no SKU
+       dimensions — so this shows the capital that's trapped instead, with the same "show the math" intent. */
+    function excessTip(d) {
+      var daily = d.monthly / 30;
+      if (d.isDead) {
+        return '<div class="tt-h">' + esc(d.sku) + ' — dead stock</div>' +
+          '<div class="tt-row"><span>Monthly equivalent of observed demand</span><span>0 units</span></div>' +
+          '<div class="tt-row"><span>On hand</span><span>' + d.stock.toLocaleString() + ' u</span></div>' +
+          '<div class="tt-row"><span>Purchase price (USD)</span><span>$' + d.price.toFixed(2) + '</span></div>' +
+          '<div class="tt-calc">' + d.stock.toLocaleString() + ' u × $' + d.price.toFixed(2) + ' = ' + fmtMoney(d.excessVal) + ' dead capital</div>';
+      }
+      var target = Math.round(daily * EXCESS_COVER_DAYS);
+      return '<div class="tt-h">' + esc(d.sku) + ' — why it&#39;s excess</div>' +
+        '<div class="tt-row"><span>Monthly equivalent of observed demand</span><span>' + Math.round(d.monthly).toLocaleString() + ' u/mo (' + daily.toFixed(1) + '/day)</span></div>' +
+        '<div class="tt-row"><span>' + EXCESS_COVER_DAYS + '-day target</span><span>' + target.toLocaleString() + ' u</span></div>' +
+        '<div class="tt-row"><span>On hand</span><span>' + d.stock.toLocaleString() + ' u</span></div>' +
+        '<div class="tt-row"><span>Purchase price (USD)</span><span>$' + d.price.toFixed(2) + '</span></div>' +
+        '<div class="tt-calc">(' + d.stock.toLocaleString() + ' − ' + target.toLocaleString() + ') × $' + d.price.toFixed(2) + ' = ' + fmtMoney(d.excessVal) + ' trapped</div>';
+    }
+
+    /* ── PANEL 3 — Excess & dead stock ── */
+    function excessPanel() {
+      var ds = rows().filter(function (d) { return d.excessVal > 0; }).sort(function (a, b) { return b.excessVal - a.excessVal; });
+      var totalExcess = ds.reduce(function (s, d) { return s + d.excessVal; }, 0);
+      var deadCount = ds.filter(function (d) { return d.isDead; }).length;
+      var top = ds.slice(0, 12);
+
+      var body = top.length ? top.map(function (d) {
+        var coverTxt = d.isDead ? '<span style="color:#ef4444">no recent sales</span>' : (d.cover === Infinity ? '∞' : Math.round(d.cover) + 'd');
+        return '<tr class="tip-row" data-tip="' + esc(excessTip(d)) + '">' +
+          '<td><span class="t-sku">' + esc(d.sku) + '</span></td>' +
+          '<td class="t-name">' + esc(d.name) + '</td>' +
+          '<td><span class="badge-sm" style="background:' + (WH_HEX[d.warehouse] || '#6b7280') + '22;color:' + (WH_HEX[d.warehouse] || '#9ca3af') + '">' + esc(d.warehouse.replace('Warehouse ', 'WH ')) + '</span></td>' +
+          '<td class="r t-mono">' + d.stock.toLocaleString() + '</td>' +
+          '<td class="r t-mono">' + coverTxt + '</td>' +
+          '<td class="r t-mono">' + Math.round(d.excessUnits).toLocaleString() + '</td>' +
+          '<td class="r t-mono" style="font-weight:700;color:#f59e0b">' + fmtMoney(d.excessVal) + '</td>' +
+          (d.isDead ? '<td><span class="badge-sm" style="background:#ef444422;color:#ef4444">DEAD</span></td>' : '<td><span class="badge-sm" style="background:#f59e0b22;color:#f59e0b">EXCESS</span></td>') +
+        '</tr>';
+      }).join('') : '<tr><td colspan="8" class="empty">No quantified excess in this selection.</td></tr>';
+
+      return '<div class="panel"><div class="panel-head"><div class="panel-title">Excess &amp; dead stock</div>' +
+        '<div class="panel-note">' + fmtMoney(totalExcess) + ' trapped across ' + ds.length + ' SKUs' + (deadCount ? ' · ' + deadCount + ' dead (zero observed demand)' : '') + ' · clearance / write-off candidates</div></div>' +
+        '<table class="tbl"><thead><tr><th>SKU</th><th>Item</th><th>Site</th><th class="r">On hand</th><th class="r">Cover</th><th class="r">Excess u</th><th class="r">Capital trapped</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    }
+
+    function atpPanel() {
+      var ds = rows();
+      var onhandSum = ds.reduce(function (s, d) { return s + d.onhand; }, 0);
+      var resSum = ds.reduce(function (s, d) { return s + d.reserved; }, 0);
+      var ratio = onhandSum > 0 ? Math.round(resSum / onhandSum * 100) : 0;
+      var stressed = ds.filter(function (d) { return d.reserved > 0; }).sort(function (a, b) { return b.resRatio - a.resRatio; }).slice(0, 10);
+
+      var body = stressed.length ? stressed.map(function (d) {
+        var resPct = (d.resRatio * 100).toFixed(0);
+        var availPct = d.onhand > 0 ? (d.available / d.onhand * 100) : 0;
+        var tight = d.available <= d.safety ? ['#ef4444', 'BELOW SAFETY'] : d.available <= d.reorder ? ['#f59e0b', 'BELOW REORDER'] : ['#22c55e', 'OK'];
+        return '<tr>' +
+          '<td><span class="t-sku">' + esc(d.sku) + '</span></td>' +
+          '<td class="t-name">' + esc(d.name) + '</td>' +
+          '<td style="width:34%"><div class="atp-bar" title="Reserved ' + resPct + '% of on-hand"><div class="atp-bar-res" style="width:' + resPct + '%"></div><div class="atp-bar-avail" style="width:' + availPct.toFixed(0) + '%"></div></div></td>' +
+          '<td class="r t-mono">' + d.reserved.toLocaleString() + ' res / ' + d.available.toLocaleString() + ' avail</td>' +
+          '<td><span class="badge-sm" style="background:' + tight[0] + '22;color:' + tight[0] + '">' + tight[1] + '</span></td>' +
+        '</tr>';
+      }).join('') : '<tr><td colspan="5" class="empty">No reserved stock recorded for this selection.</td></tr>';
+
+      return '<div class="panel"><div class="panel-head"><div class="panel-title">Reserved → available pressure</div>' +
+        '<div class="panel-note">' + ratio + '% of on-hand committed · available to promise = on-hand − reserved</div></div>' +
+        '<div class="legend" style="margin-bottom:10px"><div class="legend-item"><span class="legend-sw" style="background:#f59e0b"></span>Reserved (committed)</div><div class="legend-item"><span class="legend-sw" style="background:rgba(34,197,94,0.35)"></span>Available to promise</div></div>' +
+        '<table class="tbl"><thead><tr><th>SKU</th><th>Item</th><th>Committed vs available</th><th class="r">Units</th><th>ATP</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    }
+
+    /* Floating tooltip — one shared element, follows the cursor over any [data-tip] element */
+    function initTip() {
+      var tip = document.createElement('div');
+      tip.id = 'wh-tip';
+      document.body.appendChild(tip);
+      document.addEventListener('mousemove', function (e) {
+        var host = e.target.closest ? e.target.closest('[data-tip]') : null;
+        if (!host) { tip.classList.remove('show'); return; }
+        tip.innerHTML = host.getAttribute('data-tip');
+        tip.classList.add('show');
+        var r = tip.getBoundingClientRect();
+        var x = e.clientX + 16, y = e.clientY + 16;
+        if (x + r.width > window.innerWidth - 10) x = e.clientX - r.width - 16;
+        if (y + r.height > window.innerHeight - 10) y = e.clientY - r.height - 16;
+        tip.style.left = Math.max(8, x) + 'px';
+        tip.style.top = Math.max(8, y) + 'px';
+      });
+    }
+
+
+    window.WH = {
+      select: function (w) { selected = w; renderFilter(); render(); }
+    };
+    initTip();
+    load();
+  })();
+  </script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6865de9ff7e7496d95040bc7a3a84a65"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
